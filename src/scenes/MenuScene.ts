@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, PRESETS, WIDTH, type PresetKey } from '../config';
 import { currentLevel, presetOf } from '../game/run';
 import { fitCamera, hasKeyboard, makeButton, makeInfoIcon, makeText, onKey } from '../ui/widgets';
-import { levelsText, loadBest, loadPreset, loadSavedRun, type GameData, type ShopData } from './types';
+import { daysAgo, lastPlayedAt, levelsText, loadBest, loadPractice, loadPreset, loadSavedRun, type GameData, type ShopData } from './types';
 
 let urlChecked = false;
 
@@ -73,6 +73,14 @@ export class MenuScene extends Phaser.Scene {
     if (preset && best > 0) {
       const name = PRESETS.find((p) => p.key === preset)?.name;
       makeText(this, WIDTH / 2, 440, `Best run (${name}): ${levelsText(best)} cleared`, { fontSize: '22px', color: COLORS.accent });
+    }
+
+    // Coming back: when they last played, and the missed problems waiting in the next game.
+    const last = lastPlayedAt();
+    if (last) {
+      const waiting = loadPractice().length;
+      const practice = waiting ? `  ·  ${waiting} ${waiting === 1 ? 'problem' : 'problems'} waiting to practise` : '';
+      makeText(this, WIDTH / 2, 476, `Welcome back! Last played ${daysAgo(last)}${practice}`, { fontSize: '17px', color: COLORS.textDim });
     }
 
     const controls = hasKeyboard(this)

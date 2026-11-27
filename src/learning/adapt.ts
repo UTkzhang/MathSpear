@@ -108,15 +108,25 @@ export interface SkillRow {
   rating: Rating | null;
 }
 
+/** Accuracy and speed for a set of hits, rated with the shop's rule (null with fewer than ADAPT.minAttempts). */
+function rateHits(hits: readonly Attempt[]): Omit<SkillRow, 'skill'> {
+  const right = hits.filter((a) => a.correct);
+  const avgMs = right.length ? right.reduce((sum, a) => sum + a.responseMs, 0) / right.length : null;
+  const ops = hits.length ? hits.reduce((sum, a) => sum + opCount(a.problem.expr), 0) / hits.length : 1;
+  const rating = hits.length >= ADAPT.minAttempts ? rate(right.length / hits.length, avgMs, ops) : null;
+  return { attempts: hits.length, correct: right.length, avgMs, rating };
+}
+
 /** Accuracy and speed per problem type, for the end-of-run report. Problem types with no hits are left out. */
 export function skillReport(attempts: readonly Attempt[]): SkillRow[] {
   return SKILLS.flatMap((skill) => {
     const mine = attempts.filter((a) => a.problem.skill === skill);
-    if (!mine.length) return [];
-    const hits = mine.filter((a) => a.correct);
-    const avgMs = hits.length ? hits.reduce((sum, a) => sum + a.responseMs, 0) / hits.length : null;
-    const ops = mine.reduce((sum, a) => sum + opCount(a.problem.expr), 0) / mine.length;
-    const rating = mine.length >= ADAPT.minAttempts ? rate(hits.length / mine.length, avgMs, ops) : null;
-    return [{ skill, attempts: mine.length, correct: hits.length, avgMs, rating }];
+    return mine.length ? [{ skill, ...rateHits(mine) }] : [];
   });
 }
+
+/**
+ * The overall fluency band for a run: the same rule over every hit, with the
+ * time limit for the average number of operations. Null with too few hits.
+ */
+export const overallRating = (attempts: readonly Attempt[]): Rating | null => rateHits(attempts).rating;

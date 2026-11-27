@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ADAPT } from '../src/config';
 import type { Attempt } from '../src/game/round';
-import { adaptAtCheckpoint, rate, sizeChanges, skillReport } from '../src/learning/adapt';
+import { adaptAtCheckpoint, overallRating, rate, sizeChanges, skillReport } from '../src/learning/adapt';
 import { add, group, mul, num } from '../src/learning/expr';
 import { MAX_DIFFICULTY, SKILLS, problemFromExpr, type Problem } from '../src/learning/problems';
 
@@ -111,5 +111,24 @@ describe('skillReport', () => {
 
   it('leaves out problem types with no hits', () => {
     expect(skillReport([])).toEqual([]);
+  });
+});
+
+describe('overallRating', () => {
+  it('rates every hit together with the same rule', () => {
+    expect(overallRating(times(10, () => hit(addFact, 2)))).toBe('strong');
+    expect(overallRating([...times(8, () => hit(addFact, 2)), ...times(2, () => miss(mulFact))])).toBe('ok'); // 80% right
+    expect(overallRating([...times(6, () => hit(addFact, 2)), ...times(4, () => miss(mulFact))])).toBe('weak'); // 60% right
+  });
+
+  it('allows more time when the problems have more steps', () => {
+    const sec = ADAPT.fastSec + ADAPT.extraSecPerOp; // too slow for a fact, fast enough for 3 operations
+    expect(overallRating(times(5, () => hit(addFact, sec)))).not.toBe('strong');
+    expect(overallRating(times(5, () => hit(paren, sec)))).toBe('strong');
+  });
+
+  it('is null (too few to tell) below the minimum number of hits', () => {
+    expect(overallRating(times(ADAPT.minAttempts - 1, () => hit(addFact, 2)))).toBeNull();
+    expect(overallRating([])).toBeNull();
   });
 });

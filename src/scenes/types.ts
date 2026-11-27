@@ -1,7 +1,8 @@
-import { PRESETS, type PresetKey } from '../config';
+import { ADAPT, PRESETS, type PresetKey } from '../config';
 import { resumeRun, runRecord, suspendRun, withRunRecord, type RunEnd, type RunRecord, type RunState } from '../game/run';
 import { randomSeed } from '../learning/rng';
 import type { CheckpointReport } from '../learning/adapt';
+import { isProblem, type Problem } from '../learning/problems';
 import type { BandResult, TestRecord } from '../learning/testRound';
 
 export type Mode = 'play' | 'tutorial';
@@ -75,6 +76,8 @@ export const STORAGE_KEYS = {
   lessonsSeen: 'mathspear.lessonsSeen',
   /** The run in progress, for "Resume" on the menu (SavedRun as JSON). */
   savedRun: 'mathspear.savedRun',
+  /** Missed problems still to practise, from the latest run; the next new run starts with them (Problem[] as JSON). */
+  practice: 'mathspear.practice',
 };
 const PREFIX = 'mathspear.';
 
@@ -138,10 +141,31 @@ export const loadRuns = (): RunRecord[] => readList<RunRecord>(STORAGE_KEYS.runs
 /**
  * Add a finished (or quit) run to the event log. Runs with no hits at all are
  * left out, and a run that was quit and then resumed replaces its earlier record.
+ * The run's missed problems become the practice list for the next new run.
  */
 export function saveRun(run: RunState, ended: RunEnd): void {
   if (!run.attempts.length && !run.lessonTries.length) return;
   write(STORAGE_KEYS.runs, JSON.stringify(withRunRecord(loadRuns(), runRecord(run, ended, new Date().toISOString()))));
+  write(STORAGE_KEYS.practice, JSON.stringify(run.retry.slice(-ADAPT.retryMax)));
+}
+
+/** The usable problems in saved data, the newest ADAPT.retryMax (anything broken is dropped). */
+export const practiceFrom = (saved: unknown): Problem[] => (Array.isArray(saved) ? saved.filter(isProblem).slice(-ADAPT.retryMax) : []);
+
+/** Missed problems still to practise, for the next new run. */
+export const loadPractice = (): Problem[] => practiceFrom(readList<unknown>(STORAGE_KEYS.practice));
+
+/** "today", "yesterday", "3 days ago": calendar days in the player's time zone. */
+export function daysAgo(at: string, now = new Date()): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(new Date(at))) / 86_400_000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/** When the newest run in the event log was saved, or null if there are none. */
+export function lastPlayedAt(): string | null {
+  const runs = loadRuns().filter((r) => typeof r.at === 'string');
+  return runs.length ? runs.map((r) => r.at).sort().pop()! : null;
 }
 
 /** Save the run in progress so the menu can offer "Resume" (`shop`: the player is in the shop). */
@@ -182,6 +206,7 @@ export function exportData() {
     lastDifficulty: loadPreset(),
     best: Object.fromEntries(PRESETS.map((p) => [p.key, loadBest(p.key)])),
     lessonsSeen: loadLessonsSeen(),
+    practice: loadPractice().map((p) => p.text),
   };
 }
 

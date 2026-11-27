@@ -38,6 +38,7 @@ import {
   addPlayMs,
   clearSavedRun,
   levelsText,
+  loadPractice,
   saveProgress,
   saveRun,
   type GameData,
@@ -131,7 +132,8 @@ export class GameScene extends Phaser.Scene {
       this.run = newRun(randomSeed());
       this.run.hp = HEARTS.max;
     } else {
-      this.run = data.run ?? newRun(data.seed ?? randomSeed(), data.preset);
+      // A new run starts with the problems missed last time (the practice list).
+      this.run = data.run ?? newRun(data.seed ?? randomSeed(), data.preset, loadPractice());
       this.run.id ??= `${Date.now().toString(36)}-${randomSeed().toString(36)}`;
     }
     this.levelStart = { gold: this.run.gold, goldEarned: this.run.goldEarned };

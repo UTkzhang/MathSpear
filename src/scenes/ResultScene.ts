@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { COLORS, GAME, GEAR, HEARTS, WIDTH } from '../config';
+import { COLORS, GAME, HEARTS, WIDTH } from '../config';
 import { summarize } from '../game/gold';
 import type { Attempt } from '../game/round';
 import { levelSpec, presetOf } from '../game/run';
-import { skillReport, type Rating } from '../learning/adapt';
+import { overallRating, skillReport, type Rating } from '../learning/adapt';
 import { explainLine } from '../learning/explain';
 import { SKILL_NAMES } from '../learning/problems';
 import { fitCamera, makeButton, makeLabel, makePanel, makeText, makeTitle, onKey, UI } from '../ui/widgets';
@@ -78,7 +78,8 @@ export class ResultScene extends Phaser.Scene {
       color: newBest ? COLORS.good : COLORS.textDim,
     });
 
-    // Left: the whole run.
+    // Left: the whole run, with an overall fluency band (the shop's rule over every hit).
+    const [fluency, fluencyColor] = RATING_LABELS[overallRating(run.attempts) ?? 'none'];
     makePanel(this, RUN_PANEL.x, PANELS.top, RUN_PANEL.w, PANELS.h);
     makeLabel(this, RUN_PANEL.x + 20, PANELS.top + 22, 'This run');
     const rows: [string, string, string][] = [
@@ -87,7 +88,7 @@ export class ResultScene extends Phaser.Scene {
       ['Wrong hits', `${s.wrong}`, COLORS.text],
       ['Accuracy', s.accuracy === null ? '–' : `${Math.round(s.accuracy * 100)}%`, COLORS.text],
       ['Time to find a target', sec(s.avgResponseMs), COLORS.text],
-      ['Gear', `speed ${run.speed + 1}/${GEAR.speed.length}  ·  shield ${run.shield + 1}/${GEAR.shield.length}`, COLORS.text],
+      ['Fluency', fluency, fluencyColor],
     ];
     rows.forEach(([label, value, color], i) => {
       const y = PANELS.top + 50 + i * 26;
@@ -101,6 +102,13 @@ export class ResultScene extends Phaser.Scene {
     // Below: the problems missed, most recent first, and the latest one worked out.
     makePanel(this, MISS_PANEL.x, MISS_PANEL.y, MISS_PANEL.w, MISS_PANEL.h);
     makeLabel(this, MISS_PANEL.x + 20, MISS_PANEL.y + 22, 'To look at again');
+    const back = run.retry.length;
+    if (back) {
+      makeText(this, MISS_PANEL.x + MISS_PANEL.w - 20, MISS_PANEL.y + 22, `${back === 1 ? '1 of them comes' : `${back} of them come`} back in your next game`, {
+        fontSize: '14px',
+        color: COLORS.textDim,
+      }).setOrigin(1, 0.5);
+    }
     const misses = run.attempts.filter((a) => !a.correct).reverse();
     const missed = [...new Set(misses.map((a) => `${a.problem.text} = ${a.problem.answer}`))];
     if (missed.length) {
