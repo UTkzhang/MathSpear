@@ -256,7 +256,7 @@ end summary.
 - the event log, with download and delete
 - resuming a run in progress from the menu
 
-**Milestone 3 (feature freeze, Nov 29):**
+**Milestone 3 (Nov 29):**
 - no feedback during play: the answer and steps for each wrong hit moved to a review after every level
 - the wrong-hit penalty is 3 s (was 5 s)
 - missed problems come back in the next level, and carry over to the next game (spaced practice)
@@ -264,6 +264,6 @@ end summary.
 - a landing page with steps for testers; the game moved to `play.html`
 - a script that summarises testers' downloaded data
 
-**Feedback phase (Nov 30 – Dec 13):** no new features. Only tuning in `src/config.ts`
-(thresholds, lock time, speeds, test round timing), bug fixes and wording, based on what
-testers report and what `npm run summarize` shows.
+**Nov 30 – Dec 13:** the goal is to spend this time on tester feedback: tuning in
+`src/config.ts` (thresholds, lock time, speeds, test round timing), bug fixes and wording,
+based on what testers report and what `npm run summarize` shows.
