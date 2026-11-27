@@ -218,6 +218,21 @@ export function tierOfSkill(skill: string): Tier {
   return tier;
 }
 
+/**
+ * True if saved data (a run in progress, the practice list) is a usable problem:
+ * a known skill, and an expression that really equals its answer.
+ */
+export function isProblem(x: unknown): x is Problem {
+  const p = x as Partial<Problem> | null;
+  if (!p || typeof p !== 'object' || typeof p.text !== 'string' || typeof p.answer !== 'number') return false;
+  if (typeof p.skill !== 'string' || !SKILL_TIER.has(p.skill) || typeof p.difficulty !== 'number') return false;
+  try {
+    return typeof p.expr === 'object' && p.expr !== null && evaluate(p.expr) === p.answer && format(p.expr) === p.text;
+  } catch {
+    return false;
+  }
+}
+
 export function problemFromExpr(expr: Expr, skill: Skill, tier: Tier, difficulty = 0): Problem {
   const answer = evaluate(expr);
   if (answer === null) throw new Error(`Invalid expression: ${format(expr)}`);
@@ -249,12 +264,19 @@ export type SkillSizes = Partial<Record<Skill, number>>;
  * that skill's difficulty. No two share an answer, so every target ("Find and
  * hit 42") has exactly one matching enemy. If a pool can't come up with a new
  * answer (division facts at size 0 only have 2, 3 and 4), that problem comes
- * from any skill in the wave instead.
+ * from any skill in the wave instead. `fixed` problems (missed ones shown again)
+ * go first, as they are, and the new ones never share their answers.
  */
-export function generateWave(pools: readonly (readonly Skill[])[], rng: Rng, difficulty: SkillSizes = {}): Problem[] {
+export function generateWave(
+  pools: readonly (readonly Skill[])[],
+  rng: Rng,
+  difficulty: SkillSizes = {},
+  fixed: readonly Problem[] = [],
+): Problem[] {
   const all = [...new Set(pools.flat())];
-  const out: Problem[] = [];
-  const answers = new Set<number>();
+  const out: Problem[] = [...fixed];
+  const answers = new Set(fixed.map((p) => p.answer));
+  if (answers.size !== fixed.length) throw new Error('Fixed problems must have unique answers');
   for (const pool of pools) {
     for (let attempt = 0; ; attempt++) {
       if (attempt > 1000) throw new Error(`Could not find ${pools.length} unique answers from ${all.join(', ')}`);

@@ -101,6 +101,7 @@ export function showLevelReview(scene: Phaser.Scene, arena: Bounds, review: Leve
 
   if (shown.length) {
     add(makeLabel(scene, x + PAD, top + LABEL, 'Look again'));
+    add(makeText(scene, x + W - PAD, top + LABEL, 'These come back next level', { fontSize: '14px', color: COLORS.textDim }).setOrigin(1, 0.5));
     shown.forEach((m, i) => missCard(scene, add, x + PAD, top + BODY + i * (CARD_H + CARD_GAP), W - 2 * PAD, m));
     if (extra.length) {
       const list = extra.map((m) => `${m.problem.text} = ${m.problem.answer}`).join('    ');

@@ -392,6 +392,10 @@ export const ADAPT = {
   step: { strong: 1, ok: 0.5, weak: -0.5 },
   /** Up to this share of each wave is review of weak problem types. */
   reviewShare: 1 / 3,
+  /** Missed problems shown again, as they are, in each wave (they come first, before review). */
+  retryPerWave: 2,
+  /** At most this many missed problems wait to be shown again (the newest are kept); also the practice list kept between games. */
+  retryMax: 6,
 };
 
 export const COLORS = {

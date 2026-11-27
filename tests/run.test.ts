@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAME, GEAR, HEARTS, MIXED_STAGE, PRESETS, SKIPPED_SIZE, STAGES } from '../src/config';
+import { ADAPT, GAME, GEAR, HEARTS, MIXED_STAGE, PRESETS, SKIPPED_SIZE, STAGES } from '../src/config';
 import type { Attempt } from '../src/game/round';
 import {
   buy,
@@ -10,6 +10,7 @@ import {
   levelProblems,
   levelSpec,
   newRun,
+  nextRetry,
   nextShopLevel,
   price,
   lessonDue,
@@ -25,6 +26,8 @@ import {
   withRunRecord,
   type RunState,
 } from '../src/game/run';
+import { add, mul, num } from '../src/learning/expr';
+import { problemFromExpr, type Problem } from '../src/learning/problems';
 
 const fastHits = (run: RunState): Attempt[] =>
   levelProblems(run).map((p) => ({ problem: p, target: p.answer, correct: true, responseMs: 1500 }));
@@ -149,6 +152,91 @@ describe('levels and stages', () => {
     const problems = levelProblems(run); // level 1: adding, plus review
     expect(problems.some((p) => p.skill === 'paren-3op')).toBe(true);
     expect(problems.some((p) => p.skill === 'add-facts')).toBe(true);
+  });
+});
+
+describe('missed problems come back', () => {
+  const p = (a: number, b: number): Problem => problemFromExpr(add(num(a), num(b)), 'add-facts', 1);
+  const right = (q: Problem): Attempt => ({ problem: q, target: q.answer, correct: true, responseMs: 2000 });
+  const wrong = (q: Problem, target: number): Attempt => ({ problem: q, target, correct: false, responseMs: 2000 });
+
+  /** Play the current level: hit `missed` by mistake once, then everything right. */
+  function playLevel(run: RunState, missed: (wave: Problem[]) => Problem[] = () => []) {
+    const wave = levelProblems(run);
+    const misses = missed(wave).map((q) => wrong(q, wave.find((x) => x !== q)!.answer));
+    recordAttempts(run, [...misses, ...wave.map(right)], 10_000);
+    completeLevel(run);
+    return wave;
+  }
+
+  it('shows a problem missed in one level again, as it is, in the next', () => {
+    const run = newRun(11);
+    const first = playLevel(run, (wave) => [wave[0]]);
+    expect(run.retry.map((q) => q.text)).toEqual([first[0].text]);
+    const second = playLevel(run);
+    expect(second.map((q) => q.text)).toContain(first[0].text);
+    expect(second).toHaveLength(levelSpec(run, 2).enemies);
+    expect(new Set(second.map((q) => q.answer)).size).toBe(second.length);
+    // Hit right in level 2 and not missed again: it's done.
+    expect(run.retry).toEqual([]);
+  });
+
+  it('keeps a problem that is missed again, even if it was also hit right', () => {
+    const a = p(3, 4);
+    const b = p(2, 2);
+    expect(nextRetry([a], [wrong(a, 4), right(a), right(b)]).map((q) => q.text)).toEqual(['3+4']);
+    expect(nextRetry([a], [right(a), right(b)])).toEqual([]);
+    expect(nextRetry([a], [right(b)]).map((q) => q.text)).toEqual(['3+4']); // not shown yet: still waiting
+  });
+
+  it('lists each problem once, oldest first, keeping only the newest ADAPT.retryMax', () => {
+    const many = Array.from({ length: ADAPT.retryMax + 2 }, (_, i) => p(1, i + 1));
+    const after = nextRetry([], [...many, many[0]].map((q) => wrong(q, 99)));
+    expect(after.map((q) => q.text)).toEqual(many.slice(2).map((q) => q.text));
+  });
+
+  it('shows at most ADAPT.retryPerWave per wave, and the rest later', () => {
+    const run = newRun(12);
+    run.retry = [p(1, 1), p(1, 2), p(1, 3)];
+    const wave = levelProblems(run);
+    const shown = wave.filter((q) => run.retry.some((r) => r.text === q.text));
+    expect(shown.map((q) => q.text)).toEqual(['1+1', '1+2'].slice(0, ADAPT.retryPerWave));
+    expect(new Set(wave.map((q) => q.answer)).size).toBe(wave.length);
+  });
+
+  it('never puts two missed problems with the same answer in one wave', () => {
+    const run = newRun(13, 'standard');
+    run.retry = [problemFromExpr(mul(num(3), num(4)), 'mul-facts', 1), problemFromExpr(mul(num(2), num(6)), 'mul-facts', 1)];
+    const wave = levelProblems(run);
+    expect(wave.filter((q) => q.answer === 12)).toHaveLength(1);
+  });
+
+  it('tags hits on problems shown again, in the run and in the saved record', () => {
+    const run = newRun(14);
+    const first = playLevel(run, (wave) => [wave[1]]);
+    playLevel(run);
+    const again = run.attempts.filter((a) => a.retry);
+    expect(again.map((a) => a.problem.text)).toEqual([first[1].text]);
+    expect(again[0].level).toBe(2);
+    const hits = runRecord(run, 'quit', '2026-11-27T12:00:00.000Z').hits;
+    expect(hits.filter((h) => h.retry)).toHaveLength(1);
+  });
+
+  it('starts a new run with the practice list from the last one', () => {
+    const run = newRun(15, 'starter', [p(2, 5)]);
+    expect(levelProblems(run).map((q) => q.text)).toContain('2+5');
+  });
+
+  it('come back after resuming, and old saves without them still resume', () => {
+    const run = newRun(16);
+    playLevel(run, (wave) => [wave[0]]);
+    const saved = JSON.parse(JSON.stringify(suspendRun(run, 99)));
+    expect(resumeRun(saved)!.run.retry).toEqual(run.retry);
+    const { retry: _gone, ...old } = saved.run;
+    expect(resumeRun({ ...saved, run: old })!.run.retry).toEqual([]);
+    // A broken entry is dropped, not the whole run.
+    const broken = { ...saved, run: { ...saved.run, retry: [...saved.run.retry, { text: '2+2', answer: 5 }] } };
+    expect(resumeRun(broken)!.run.retry).toEqual(run.retry);
   });
 });
 

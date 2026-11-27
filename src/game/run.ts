@@ -10,13 +10,15 @@
  */
 import { ADAPT, GAME, GEAR, HEARTS, MIXED_STAGE, PRESETS, SKIPPED_SIZE, STAGES, type PresetKey, type Stage } from '../config';
 import { adaptAtCheckpoint, type CheckpointReport } from '../learning/adapt';
-import { generateWave, type Problem, type Skill, type SkillSizes } from '../learning/problems';
+import { generateWave, isProblem, type Problem, type Skill, type SkillSizes } from '../learning/problems';
 import { createRng, type Rng } from '../learning/rng';
 import type { Attempt } from './round';
 
 /** A hit, with the level it happened in. */
 export interface RunAttempt extends Attempt {
   level: number;
+  /** True if the problem was one missed before and shown again (RunState.retry). */
+  retry?: boolean;
 }
 
 /** The one problem tried at the end of a lesson (typed, like the test round). */
@@ -50,6 +52,12 @@ export interface RunState {
   difficulty: SkillSizes;
   /** Weak skills, mixed into every level until they're rated ok again. */
   review: Skill[];
+  /**
+   * Problems hit by mistake, oldest first. The next levels show them again, as
+   * they are (ADAPT.retryPerWave per wave), until they're hit right without
+   * being missed again. A new run starts with the practice list from the last one.
+   */
+  retry: Problem[];
   /** Every hit this run, in order. */
   attempts: RunAttempt[];
   /** Hits not yet used to rate their skill. */
@@ -64,7 +72,7 @@ export interface RunState {
 
 export const presetOf = (key: PresetKey) => PRESETS.find((p) => p.key === key) ?? PRESETS[0];
 
-export function newRun(seed: number, preset: PresetKey = PRESETS[0].key): RunState {
+export function newRun(seed: number, preset: PresetKey = PRESETS[0].key, retry: Problem[] = []): RunState {
   const difficulty: SkillSizes = {};
   for (const stage of STAGES.slice(0, presetOf(preset).startStage)) {
     for (const skill of stage.skills) difficulty[skill] = SKIPPED_SIZE;
@@ -80,6 +88,7 @@ export function newRun(seed: number, preset: PresetKey = PRESETS[0].key): RunSta
     shield: 0,
     difficulty,
     review: [],
+    retry: retry.slice(-ADAPT.retryMax),
     attempts: [],
     pending: [],
     playMs: 0,
@@ -121,28 +130,56 @@ export function levelSpec(run: RunState, level = currentLevel(run)): LevelSpec {
 }
 
 /**
- * The wave for the current level: mostly the stage's own skills, plus review of
- * weak skills (up to ADAPT.reviewShare of the wave) or, if there's nothing to
- * review, one enemy from an earlier stage.
+ * The wave for the current level: problems missed before, shown again as they
+ * are (up to ADAPT.retryPerWave), then mostly the stage's own skills. Review of
+ * weak skills fills up to ADAPT.reviewShare of the wave, less what the missed
+ * problems already take. With neither, one enemy comes from an earlier stage.
  */
 export function levelProblems(run: RunState): Problem[] {
   const spec = levelSpec(run);
+  const retry = retryForWave(run.retry, Math.min(ADAPT.retryPerWave, spec.enemies - 1));
   const review = run.review.filter((s) => !spec.skills.includes(s));
-  const reviewCount = review.length ? Math.min(review.length, Math.floor(spec.enemies * ADAPT.reviewShare)) : 0;
-  const mixCount = reviewCount === 0 && spec.mix.length ? GAME.mixPerWave : 0;
+  const reviewSlots = Math.max(0, Math.floor(spec.enemies * ADAPT.reviewShare) - retry.length);
+  const reviewCount = review.length ? Math.min(review.length, reviewSlots) : 0;
+  const mixCount = retry.length + reviewCount === 0 && spec.mix.length ? GAME.mixPerWave : 0;
   const pools: Skill[][] = [];
-  for (let i = 0; i < spec.enemies; i++) {
+  for (let i = 0; i < spec.enemies - retry.length; i++) {
     pools.push(i < reviewCount ? review : i < reviewCount + mixCount ? spec.mix : spec.skills);
   }
-  return generateWave(pools, run.rng, run.difficulty);
+  return generateWave(pools, run.rng, run.difficulty, retry);
 }
 
-/** Add the current level's hits (cleared or not) to the run. */
+/** The oldest missed problems, at most `max`, no two with the same answer (every target needs one match). */
+function retryForWave(retry: readonly Problem[], max: number): Problem[] {
+  const out: Problem[] = [];
+  for (const p of retry) {
+    if (out.length >= max) break;
+    if (!out.some((q) => q.answer === p.answer)) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * The missed problems after a level: one hit right (and not missed again) is
+ * done; this level's misses join at the end. Only the newest ADAPT.retryMax are kept.
+ */
+export function nextRetry(retry: readonly Problem[], attempts: readonly Attempt[]): Problem[] {
+  const missed = attempts.filter((a) => !a.correct).map((a) => a.problem);
+  const missedNow = new Set(missed.map((p) => p.text));
+  const right = new Set(attempts.filter((a) => a.correct).map((a) => a.problem.text));
+  const kept = retry.filter((p) => missedNow.has(p.text) || !right.has(p.text));
+  for (const p of missed) if (!kept.some((q) => q.text === p.text)) kept.push(p);
+  return kept.slice(-ADAPT.retryMax);
+}
+
+/** Add the current level's hits (cleared or not) to the run, and update the missed problems. */
 export function recordAttempts(run: RunState, attempts: readonly Attempt[], ms: number): void {
   const level = currentLevel(run);
-  run.attempts.push(...attempts.map((a) => ({ ...a, level })));
+  const again = new Set(run.retry.map((p) => p.text));
+  run.attempts.push(...attempts.map((a) => ({ ...a, level, ...(again.has(a.problem.text) ? { retry: true } : {}) })));
   run.pending.push(...attempts);
   run.playMs += ms;
+  run.retry = nextRetry(run.retry, attempts);
 }
 
 /** Hits from the levels since the last shop (the shop's "how those levels went"). */
@@ -242,6 +279,8 @@ export interface SavedHit {
   correct: boolean;
   /** Time from the target being announced to the hit. */
   ms: number;
+  /** Present (true) if the problem was one missed before and shown again. */
+  retry?: true;
 }
 
 /** One run, as saved in the browser (the event log) and in the data download. */
@@ -279,6 +318,7 @@ export function runRecord(run: RunState, ended: RunEnd, at: string): RunRecord {
       target: a.target,
       correct: a.correct,
       ms: Math.round(a.responseMs),
+      ...(a.retry ? { retry: true as const } : {}),
     })),
     lessonTries: run.lessonTries.map((t) => ({ ...t })),
   };
@@ -331,5 +371,7 @@ export function resumeRun(saved: unknown): { run: RunState; shop?: CheckpointRep
     r.difficulty !== null &&
     [r.review, r.attempts, r.pending, r.lessonsShown, r.lessonTries].every(Array.isArray);
   if (!usable) return null;
-  return { run: { ...r, rng: createRng(s.seed) }, ...(s.shop ? { shop: s.shop } : {}) };
+  // Saves from before missed problems came back have no `retry`.
+  const retry = Array.isArray(r.retry) ? r.retry.filter(isProblem) : [];
+  return { run: { ...r, retry, rng: createRng(s.seed) }, ...(s.shop ? { shop: s.shop } : {}) };
 }
