@@ -4,6 +4,9 @@ A 2D arena game for practising mental math (CS6460 Educational Technology projec
 Each enemy carries a problem. The HUD shows a target ("Find and hit 42"), and you
 have to hit the one enemy whose problem equals it with the tip of your spear.
 
+Live at https://utkzhang.github.io/MathSpear/: a landing page (`index.html`) with
+steps for testers, and the game itself (`play.html`).
+
 **Difficulty.** Before a run you pick where the math starts. The test round (below)
 recommends a setting, but you can pick any of them.
 
@@ -94,13 +97,24 @@ right and wrong hits, time to find a target, and gold for the level. Under that,
 problem hit by mistake gets a card: what it really equals, what the target was and
 which problem that was ("7×8 = 56, not 54 · 54 was 6×9"), and the steps for it (up to 3
 cards; any others are listed under them). A level with no wrong hits shows the fastest
-find instead. The review is `src/scenes/levelReview.ts`. The shop also works as the summary of the last 3
+find instead. The review is `src/scenes/levelReview.ts`.
+
+**Missed problems come back.** A problem hit by mistake is shown again, exactly as it was,
+in the next level: up to 2 per wave (`ADAPT.retryPerWave`), before any skill review. It
+leaves the list once it is hit right without being missed again, and at most the newest 6
+wait (`ADAPT.retryMax`). When a run ends, the ones still waiting become the practice list
+(`mathspear.practice`), and the next new run starts with them. That is how practice is
+spaced from one session to the next. The menu says when the player last played and how many
+problems are waiting.
+
+The shop also works as the summary of the last 3
 levels: right and wrong hits, time to find a target, one missed problem with its steps, and
 what is getting bigger or coming back for practice. The end-of-run summary shows levels
-cleared (best run per difficulty, saved in the browser), gold, accuracy and average time. It
-also has a table per problem type: right/total, time, and a rating that uses the shop's rule
-(Strong, Getting there, Needs practice, or Too few to tell). The problems to look at again are
-listed, with the steps for the latest one.
+cleared (best run per difficulty, saved in the browser), gold, accuracy, average time, and an
+overall fluency band: the shop's rule applied to every hit (Strong, Getting there, Needs
+practice, or Too few to tell). It also has a table per problem type with right/total, time
+and the same rating. The problems to look at again are listed, with the steps for the
+latest one and how many of them come back in the next game.
 
 **The test round (before and after).** This is the main learning measure. It has 16
 typed-answer problems in a fixed order, from facts up to parentheses: 4 adding and
@@ -139,29 +153,38 @@ run that ends (out of hearts, or ended at the shop) can't be resumed.
 **The event log and "Your data".** Every run is saved in the browser, in `mathspear.runs`:
 after each cleared level, and when it ends (out of hearts, ended at the shop, or quit with
 Esc). A run that is left and resumed is one record, not two. It records every hit
-(level, problem, answer, target, right or wrong, time) and every lesson answer. The
+(level, problem, answer, target, right or wrong, time, and `retry: true` if it was a
+missed problem shown again) and every lesson answer. The
 **Your data** screen on the menu shows what is saved. **Download my data** saves it all (test
 rounds and runs) as one JSON file, which is how a tester can share results; nothing is ever sent
 automatically. **Delete everything** (press twice) clears it.
 
+**Summarising tester data.** Put the testers' downloads in `testers/` (git-ignored) and run
+`npm run summarize -- testers/*.json`. It prints markdown tables: each tester's first and latest
+test round, the minutes of play between them, days played, game accuracy (overall, per problem
+type, and on missed problems shown again), and the mean change between the two test rounds.
+
 ## Run it locally
 
-Requires Node 20+.
+Requires Node 20+. `npm run summarize` needs Node 23.6 or newer, which runs TypeScript directly.
 
 ```sh
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # landing page at http://localhost:5173, the game at /play.html
 ```
 
 Other scripts:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests for the problem generator, worked steps, stages and lessons, adaptivity, test round and recommendation, event log, round rules and level review (Vitest) |
+| `npm test` | Unit tests for the problem generator, worked steps, stages and lessons, adaptivity, missed problems and the practice list, test round and recommendation, event log, round rules, level review and the tester summary (Vitest) |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Serve the built `dist/` locally |
+| `npm run summarize -- testers/*.json` | Summarise testers' downloaded data (see above) |
 
 ## Demo links
+
+These go after `play.html`. The landing page also sends these old links on to the game.
 
 | URL suffix | Opens |
 | --- | --- |
@@ -188,6 +211,9 @@ Cloudflare Pages, itch.io) as is.
 ## Layout
 
 ```
+index.html             the landing page (static HTML and CSS)
+play.html              the game
+scripts/summarize.ts   the tester data summary (scripts/summary.ts does the counting)
 src/
   config.ts            tunable values (STAGES and lessons, difficulty, test round problems and recommendation, gear and prices, gold, adaptivity)
   learning/            plain TypeScript, no Phaser, unit-tested
@@ -200,7 +226,7 @@ src/
   game/
     round.ts           round rules: targets, hits, spear lock
     review.ts          the misses for the level review: each problem hit by mistake and the target it was mistaken for
-    run.ts             a run: levels and stages, lessons, shop cadence, gold, purchases, the saved run record
+    run.ts             a run: levels and stages, missed problems shown again, lessons, shop cadence, gold, purchases, the saved run record
     gold.ts            gold per hit, end-of-run numbers
     physics.ts         circle movement and collisions
     hands.ts           where the spear and the shield are held
@@ -230,12 +256,14 @@ end summary.
 - the event log, with download and delete
 - resuming a run in progress from the menu
 
-**Milestone 3:**
+**Milestone 3 (feature freeze, Nov 29):**
 - no feedback during play: the answer and steps for each wrong hit moved to a review after every level
 - the wrong-hit penalty is 3 s (was 5 s)
+- missed problems come back in the next level, and carry over to the next game (spaced practice)
+- an overall fluency band on the end screen
+- a landing page with steps for testers; the game moved to `play.html`
+- a script that summarises testers' downloaded data
 
-**Next:**
-- a public deploy (push to GitHub)
-- testers
-- tuning from their data (thresholds, lesson length, test round timing)
-- a landing page
+**Feedback phase (Nov 30 – Dec 13):** no new features. Only tuning in `src/config.ts`
+(thresholds, lock time, speeds, test round timing), bug fixes and wording, based on what
+testers report and what `npm run summarize` shows.
