@@ -29,10 +29,10 @@ import {
   speedOf,
   type RunState,
 } from '../game/run';
-import { explainLine } from '../learning/explain';
 import type { Problem } from '../learning/problems';
 import { randomSeed, type Rng } from '../learning/rng';
 import { fitCamera, hasKeyboard, makeText, onKey, onPress } from '../ui/widgets';
+import { showLevelReview } from './levelReview';
 import { Tutorial } from './tutorial';
 import {
   addPlayMs,
@@ -51,8 +51,8 @@ interface EnemyView {
   id: number;
   body: Body;
   text: Phaser.GameObjects.Text;
-  reveal?: Phaser.GameObjects.Text;
-  revealUntil: number;
+  /** The enemy shows red until this time after a wrong hit (no answer: that waits for the level review). */
+  flashUntil: number;
 }
 
 export interface SpawnOptions {
@@ -81,8 +81,8 @@ function waveFontSize(problems: Problem[]): number {
 
 /**
  * The arena. In play mode it plays one level of a run (game/run.ts): the "Level N"
- * banner, one wave of enemies, then the next level, or the shop every few levels
- * (or the summary when the hearts run out). In tutorial mode a script
+ * banner, one wave of enemies, the level review, then the next level, or the shop
+ * every few levels (or the summary when the hearts run out). In tutorial mode a script
  * (tutorial.ts) drives it instead.
  */
 export class GameScene extends Phaser.Scene {
@@ -106,8 +106,6 @@ export class GameScene extends Phaser.Scene {
   private ended = false;
   private chase = 0;
   private tutorial: Tutorial | null = null;
-  /** The hint after a wrong hit shows until this time (when the spear unlocks). */
-  private hintUntil = 0;
 
   private g!: Phaser.GameObjects.Graphics;
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'W' | 'A' | 'S' | 'D', Phaser.Input.Keyboard.Key>;
@@ -146,7 +144,6 @@ export class GameScene extends Phaser.Scene {
     this.round = null;
     this.ended = false;
     this.chase = 0;
-    this.hintUntil = 0;
     this.facing = { x: 1, y: 0 };
   }
 
@@ -223,7 +220,7 @@ export class GameScene extends Phaser.Scene {
       const r = Math.max(ENEMY.minRadius, text.width / 2 + ENEMY.textPadding);
       const pos = spawn.positions?.[id] ?? this.randomSpawn(r);
       const body: Body = { x: pos.x, y: pos.y, vx: 0, vy: 0, r };
-      this.enemies.push({ id, body, text, revealUntil: 0 });
+      this.enemies.push({ id, body, text, flashUntil: 0 });
     });
     this.setEnemySpeed(spawn.speed);
     this.chase = spawn.chase ?? 0;
@@ -266,28 +263,45 @@ export class GameScene extends Phaser.Scene {
     this.promptBg.fillRoundedRect(WIDTH / 2 - w / 2, y - h / 2, w, h, 10);
   }
 
-  /** The wave is cleared: record it, then the shop if it's due, otherwise the next level. */
+  /**
+   * The wave is cleared: record it and show the level review (levelReview.ts),
+   * then the shop if it's due, otherwise the next level.
+   */
   private levelCleared(): void {
     this.ended = true;
-    const tally = this.tally();
     this.recordLevel();
     const report = completeLevel(this.run);
-    const cleared = `Level ${this.run.cleared} cleared!`;
-    // Leaving during the banner resumes after this level: in the shop if it's due, or at the next level.
+    // Leaving during the review resumes after this level: in the shop if it's due, or at the next level.
     saveProgress(this.run, report ?? undefined);
     // Keep the event log up to date too, so a closed tab doesn't lose the run's hits. An
     // unfinished run counts as quit; its record is replaced when the run goes on or ends.
     saveRun(this.run, 'quit');
+
+    const next = currentLevel(this.run);
+    const left = nextShopLevel(this.run) - this.run.cleared;
+    const review = {
+      title: `Level ${this.run.cleared} cleared!`,
+      attempts: this.round?.attempts ?? [],
+      wave: this.round?.enemies.map((e) => e.problem) ?? [],
+      gold: this.run.goldEarned - this.levelStart.goldEarned,
+    };
     if (report) {
-      this.showBanner(cleared, `${tally}  ·  Shop time: ${this.run.gold.toLocaleString()} gold to spend`);
       const data: ShopData = { run: this.run, report };
-      this.time.delayedCall(GAME.clearedBannerMs, () => this.scene.start('Shop', data));
+      showLevelReview(
+        this,
+        ARENA,
+        { ...review, next: `Shop time: ${this.run.gold.toLocaleString()} gold to spend`, continueLabel: 'Go to the shop' },
+        () => this.scene.start('Shop', data),
+      );
       return;
     }
-    const left = nextShopLevel(this.run) - this.run.cleared;
-    this.showBanner(cleared, `${tally}  ·  Shop in ${levelsText(left)}`);
     const data: GameData = { mode: 'play', run: this.run };
-    this.time.delayedCall(GAME.clearedBannerMs, () => this.scene.restart(data));
+    showLevelReview(
+      this,
+      ARENA,
+      { ...review, next: `Next: Level ${next}  ·  ${levelSpec(this.run).name}  ·  shop in ${levelsText(left)}`, continueLabel: `Play level ${next}` },
+      () => this.scene.restart(data),
+    );
   }
 
   /**
@@ -314,14 +328,6 @@ export class GameScene extends Phaser.Scene {
     this.run.gold = this.levelStart.gold;
     this.run.goldEarned = this.levelStart.goldEarned;
     saveProgress(this.run);
-  }
-
-  /** "All 5 right!" or "4 right, 2 wrong", for the level just played. */
-  private tally(): string {
-    const attempts = this.round?.attempts ?? [];
-    const right = attempts.filter((a) => a.correct).length;
-    const wrong = attempts.length - right;
-    return wrong ? `${right} right, ${wrong} wrong` : `All ${right} right!`;
   }
 
   /** Add this level's hits and play time to the run, and the play time to this browser's total (for the test round). */
@@ -352,10 +358,6 @@ export class GameScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     const dt = Math.min(delta, 50) / 1000;
-    if (this.hintUntil && this.now() >= this.hintUntil) {
-      this.hintUntil = 0;
-      this.setPrompt(null);
-    }
     if (!this.ended) {
       this.movePlayer(dt);
       this.moveEnemies(dt);
@@ -441,33 +443,15 @@ export class GameScene extends Phaser.Scene {
       else if (result.cleared) this.levelCleared();
       return;
     }
-    // Wrong hit: reveal the real answer on that enemy and knock it away.
-    const p = result.enemy.problem;
-    e.reveal?.destroy();
-    e.reveal = makeText(this, e.body.x, e.body.y - e.body.r - 16, `${p.text} = ${p.answer}`, {
-      fontSize: '18px',
-      color: '#ffffff',
-      backgroundColor: '#c62828',
-      padding: { x: 6, y: 2 },
-    });
-    e.revealUntil = now + ENEMY.wrongAnswerShowMs;
+    // Wrong hit: the enemy flashes red and is knocked away. Nothing to read during
+    // play: the answer and the steps wait for the review at the end of the level.
+    e.flashUntil = now + ENEMY.wrongFlashMs;
     // Penalty: no attacking until the spear unlocks, but no getting hurt either.
     this.invulnerableUntil = Math.max(this.invulnerableUntil, this.round?.spearLockedUntil ?? now);
     knockAway(e.body, this.player.x, this.player.y, 120);
     this.cameras.main.shake(120, 0.004);
     this.updateHud();
-    if (this.tutorial) this.tutorial.onWrong();
-    else this.showHint(p, result.target);
-  }
-
-  /**
-   * After a wrong hit: what the problem really equals, and one way to work it out
-   * (learning/explain.ts). It stays while the spear is locked, and the player
-   * can't be hurt then, so there's time to read it.
-   */
-  private showHint(p: Problem, target: number): void {
-    this.setPrompt(`${p.text} = ${p.answer}, not ${target}\n${explainLine(p.expr)}`);
-    this.hintUntil = this.round?.spearLockedUntil ?? this.now();
+    this.tutorial?.onWrong();
   }
 
   /** True if a point is on the player's shield side, inside the shield's arc. */
@@ -527,8 +511,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private killEnemy(e: EnemyView, gold: number): void {
-    e.reveal?.destroy();
-    e.reveal = undefined;
     const pop = makeText(this, e.body.x, e.body.y, `+${gold} gold`, { fontSize: '22px', color: COLORS.gold, fontStyle: 'bold' });
     this.tweens.add({ targets: pop, y: e.body.y - 40, alpha: 0, duration: 700, onComplete: () => pop.destroy() });
     this.tweens.add({ targets: e.text, alpha: 0, scale: 1.6, duration: 250, onComplete: () => e.text.setVisible(false) });
@@ -536,7 +518,6 @@ export class GameScene extends Phaser.Scene {
 
   private destroyEnemy(e: EnemyView): void {
     e.text.destroy();
-    e.reveal?.destroy();
   }
 
   // ---------------------------------------------------------------- HUD and drawing
@@ -602,19 +583,11 @@ export class GameScene extends Phaser.Scene {
     g.clear();
 
     for (const e of this.livingEnemies()) {
-      const revealing = now < e.revealUntil;
-      g.fillStyle(revealing ? COLORS.enemyWrong : COLORS.enemy, 1);
+      g.fillStyle(now < e.flashUntil ? COLORS.enemyWrong : COLORS.enemy, 1);
       g.fillCircle(e.body.x, e.body.y, e.body.r);
       g.lineStyle(3, 0x000000, 0.25);
       g.strokeCircle(e.body.x, e.body.y, e.body.r);
       e.text.setPosition(e.body.x, e.body.y);
-      if (e.reveal) {
-        if (revealing) e.reveal.setPosition(e.body.x, e.body.y - e.body.r - 16);
-        else {
-          e.reveal.destroy();
-          e.reveal = undefined;
-        }
-      }
     }
 
     const locked = this.round?.isSpearLocked(now) ?? false;

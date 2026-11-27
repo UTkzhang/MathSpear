@@ -6,7 +6,7 @@
  *   7×8         8 is 5 and 3                  5×7 = 35 → 3×7 = 21 → 35+21 = 56
  *   2+(24÷2)×5  Parentheses first, …          24÷2 = 12 → 12×5 = 60 → 2+60 = 62
  *
- * Used by the lessons before each new stage, the hint after a wrong hit, and the
+ * Used by the lessons before each new stage, the review after each level, and the
  * summaries. Every step is "a op b = c" with whole numbers, and the last step
  * gives the answer (tests/explain.test.ts checks this for every problem type).
  * Pure TypeScript, no Phaser.
@@ -63,7 +63,7 @@ export function explain(expr: Expr): Explanation {
 export const usesStrategy = (expr: Expr): boolean => explain(expr).steps.length > 1;
 
 /**
- * "Make a ten: 5 is 2 and 3:  8+2 = 10  →  10+3 = 13" on one line (hints and
+ * "Make a ten: 5 is 2 and 3:  8+2 = 10  →  10+3 = 13" on one line (reviews and
  * summaries). Longer than `maxLength`: just the steps.
  */
 export function explainLine(expr: Expr, maxLength = Infinity): string {

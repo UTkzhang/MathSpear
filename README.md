@@ -59,9 +59,10 @@ Any lesson can be skipped. The text is `lesson` in `STAGES` (`src/config.ts`).
 The steps come from `src/learning/explain.ts`, which works out steps like these for any
 generated problem (tests check every step's arithmetic for every problem type and size).
 
-A wrong hit shows the real answer and starts a 5 s penalty: you blink and can't be hurt,
-but your spear can't hit anything either. During those 5 s the bottom of the arena shows
-the steps for the problem you hit ("7×8 = 56, not 54 · 8 is 5 and 3: 5×7 = 35 → …"). The spear is in your right hand and the shield
+A wrong hit starts a 3 s penalty: the enemy flashes red, you blink and can't be hurt,
+but your spear can't hit anything either. Nothing is explained during play, because there
+is too much going on to read it. The answer and the steps wait for the review at the end of
+the level (below). The spear is in your right hand and the shield
 is in your left, held out in front. Enemies that touch you cost a heart, unless they hit
 the shield. The shield sits where an enemy ends up when the spear tip just misses it, so
 running at the right target a little off line bounces you off instead of costing a heart.
@@ -87,8 +88,13 @@ There are four sizes per problem type (for example adding goes 7+5 → 11+8 → 
 and the shop says what's getting bigger and what's coming back for practice. The
 thresholds are `ADAPT` in `src/config.ts`.
 
-**Feedback after every level, at every shop, and at the end.** Each "Level cleared" banner
-shows how many hits were right and wrong. The shop also works as the summary of the last 3
+**Feedback after every level, at every shop, and at the end.** Every level ends with a
+review over the arena, and the player goes on when ready (Enter or the button). It shows
+right and wrong hits, time to find a target, and gold for the level. Under that, each
+problem hit by mistake gets a card: what it really equals, what the target was and
+which problem that was ("7×8 = 56, not 54 · 54 was 6×9"), and the steps for it (up to 3
+cards; any others are listed under them). A level with no wrong hits shows the fastest
+find instead. The review is `src/scenes/levelReview.ts`. The shop also works as the summary of the last 3
 levels: right and wrong hits, time to find a target, one missed problem with its steps, and
 what is getting bigger or coming back for practice. The end-of-run summary shows levels
 cleared (best run per difficulty, saved in the browser), gold, accuracy and average time. It
@@ -151,7 +157,7 @@ Other scripts:
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Unit tests for the problem generator, worked steps, stages and lessons, adaptivity, test round and recommendation, event log and round rules (Vitest) |
+| `npm test` | Unit tests for the problem generator, worked steps, stages and lessons, adaptivity, test round and recommendation, event log, round rules and level review (Vitest) |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Serve the built `dist/` locally |
 
@@ -187,18 +193,19 @@ src/
   learning/            plain TypeScript, no Phaser, unit-tested
     expr.ts            expression trees: evaluate, format, parse
     problems.ts        problem generator (4 tiers of skills, 4 difficulty steps each)
-    explain.ts         worked steps for any problem (lessons, wrong-hit hints, summaries)
+    explain.ts         worked steps for any problem (lessons, level reviews, summaries)
     adapt.ts           rates each skill at every shop; moves its number size, picks review
     testRound.ts       the before/after test round: forms A and B, scoring, recommendation, when it's offered
     rng.ts             seeded RNG
   game/
     round.ts           round rules: targets, hits, spear lock
+    review.ts          the misses for the level review: each problem hit by mistake and the target it was mistaken for
     run.ts             a run: levels and stages, lessons, shop cadence, gold, purchases, the saved run record
     gold.ts            gold per hit, end-of-run numbers
     physics.ts         circle movement and collisions
     hands.ts           where the spear and the shield are held
   scenes/              Phaser scenes: Menu, Setup (difficulty), Test and TestResult
-                       (test round), Lesson, Game (+ tutorial script), Shop, Result
+                       (test round), Lesson, Game (+ tutorial script and level review), Shop, Result
                        (summary), Data (download and delete)
   ui/widgets.ts        shared layout, text, button, panel and tooltip helpers
   ui/answerPad.ts      typed answer and on-screen number pad (test round, lessons)
@@ -218,11 +225,14 @@ end summary.
 - difficulty settings, recommended by the test round
 - the before/after test round (two matching forms)
 - lessons before each new stage (the trick, a worked example, a quick practice problem)
-- worked steps after a wrong hit
 - per-level and per-shop summaries
 - a per-problem-type report at the end of a run
 - the event log, with download and delete
 - resuming a run in progress from the menu
+
+**Milestone 3:**
+- no feedback during play: the answer and steps for each wrong hit moved to a review after every level
+- the wrong-hit penalty is 3 s (was 5 s)
 
 **Next:**
 - a public deploy (push to GitHub)

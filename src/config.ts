@@ -65,8 +65,9 @@ export const SPEAR = {
   /**
    * Penalty after a wrong hit: for this long the spear can't hit anything, and the
    * player blinks and can't be hurt (so a wrong hit never costs a heart by itself).
+   * The answer isn't shown during play; the level review explains each miss.
    */
-  lockMs: 5000,
+  lockMs: 3000,
 };
 
 /**
@@ -97,7 +98,7 @@ export const ENEMY = {
   fontSize: 18,
   minFontSize: 15,
   hitCooldownMs: 500, // one collision can't count twice
-  wrongAnswerShowMs: 1500,
+  wrongFlashMs: 600, // the enemy shows red after a wrong hit
 };
 
 export interface Stage {
@@ -117,7 +118,7 @@ export interface Stage {
 /**
  * A lesson: one strategy, shown on a worked example one step at a time, then one
  * problem to try. The steps come from learning/explain.ts, the same steps the
- * hint after a wrong hit uses.
+ * level review shows for each wrong hit.
  */
 export interface Lesson {
   /** The strategy, in a sentence or two. */
@@ -253,7 +254,6 @@ export const GAME = {
   endlessSpeedStep: 3, // px/s faster for each mixed-review stage…
   endlessSpeedMax: 30, // …up to this much
   levelBannerMs: 1300, // pause while "Level N" shows
-  clearedBannerMs: 1100, // pause after a level is cleared
 };
 
 /**

@@ -3,7 +3,7 @@
  * aiming with the spear tip, what a wrong hit does, and hearts.
  * It drives the GameScene through a few public methods.
  */
-import { HEIGHT, HUD_HEIGHT, WIDTH } from '../config';
+import { HEIGHT, HUD_HEIGHT, SPEAR, WIDTH } from '../config';
 import { add, num } from '../learning/expr';
 import { generateRoundProblems, problemFromExpr, skillsForTier } from '../learning/problems';
 import { createRng } from '../learning/rng';
@@ -13,6 +13,7 @@ type Step = 'move' | 'first-hit' | 'try-wrong' | 'clear-rest' | 'hearts' | 'done
 
 const MOVE_DISTANCE = 250; // px the player has to move before the next step
 const MID_Y = (HUD_HEIGHT + HEIGHT) / 2;
+const LOCK_SEC = SPEAR.lockMs / 1000;
 
 const addFact = (a: number, b: number) => problemFromExpr(add(num(a), num(b)), 'add-facts', 1);
 
@@ -92,8 +93,8 @@ export class Tutorial {
         s.setEnemySpeed([35, 55]);
         s.setPrompt(
           this.hitWrong
-            ? 'A wrong hit shows the real answer and locks your spear for 5 seconds (it turns grey).\nYou blink and can\'t be hurt, but you can\'t hit anything either. Now clear the rest. They move now!'
-            : 'Good eye! A wrong hit would show the real answer and lock your spear for 5 seconds.\nNow clear the rest. They move now!',
+            ? `A wrong hit locks your spear for ${LOCK_SEC} seconds (it turns grey).\nYou blink and can't be hurt, but you can't hit anything either. Now clear the rest. They move now!`
+            : `Good eye! A wrong hit would lock your spear for ${LOCK_SEC} seconds.\nNow clear the rest. They move now!`,
         );
         break;
 

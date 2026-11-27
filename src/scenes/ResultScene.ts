@@ -133,7 +133,7 @@ export class ResultScene extends Phaser.Scene {
       `Every ${GAME.levelsPerShop} levels the shop sells speed, a wider shield, or more hearts (up to ${HEARTS.max}).`,
       'The math starts where your difficulty says, and grows as you get faster.',
       'Each new kind of problem starts with a short lesson: a trick, an example, one to try.',
-      'A wrong hit shows the steps. Problems you find hard come back for practice.',
+      'Each level ends with what you missed, worked out. Hard ones come back later.',
     ];
     const ROW = 44;
     const w = 760;

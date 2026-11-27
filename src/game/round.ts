@@ -3,8 +3,8 @@
  *
  * - The target is one living enemy's answer ("Find and hit 42").
  * - Correct hit: that enemy dies and a new target is picked.
- * - Wrong hit: the enemy reveals its answer and the spear locks briefly,
- *   so guessing doesn't pay off.
+ * - Wrong hit: the spear locks briefly, so guessing doesn't pay off. The
+ *   answer is shown in the review after the level, not during play.
  * - The round is cleared when every enemy is gone.
  */
 import type { Problem } from '../learning/problems';
