@@ -3,14 +3,162 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Math Spear</title>
+    <title>Math Spear: a game for practising mental math</title>
+    <meta name="description" content="A free browser game for practising mental math, from 7+5 up to 2+(24÷2)×5. No accounts; everything stays in your browser." />
+    <script>
+      // Old demo links (?play, ?tutorial, ?seed=7) still open the game directly.
+      if (/[?&](play|tutorial|seed)\b/.test(location.search)) location.replace('play.html' + location.search);
+    </script>
     <style>
-      html, body { margin: 0; height: 100%; background: #10131c; }
-      #game { width: 100vw; height: 100vh; }
+      :root {
+        --bg: #10131c;
+        --arena: #161b27;
+        --card: #1b2130;
+        --edge: #2c3447;
+        --text: #e8ecf4;
+        --dim: #8b93a7;
+        --accent: #ffd54f;
+        --good: #81c784;
+        --enemy: #ffb74d;
+        --player: #4fc3f7;
+      }
+      * { box-sizing: border-box; }
+      html { background: var(--bg); }
+      body {
+        margin: 0;
+        color: var(--text);
+        font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { max-width: 920px; margin: 0 auto; padding: 48px 24px 32px; }
+      h1 { margin: 0; font-size: 56px; line-height: 1.1; color: var(--accent); }
+      h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); }
+      h3 { margin: 0 0 6px; font-size: 19px; }
+      p { margin: 0 0 12px; }
+      .dim { color: var(--dim); }
+      section { margin-top: 44px; }
+
+      .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+      .lead { margin: 14px 0 26px; font-size: 20px; color: var(--dim); }
+      .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+      .button {
+        display: inline-block;
+        padding: 12px 26px;
+        border-radius: 10px;
+        border: 2px solid #3d4a66;
+        background: #263045;
+        color: var(--text);
+        font-size: 19px;
+        text-decoration: none;
+      }
+      .button:hover { background: #324060; }
+      .button.primary { background: #2e7d32; border-color: #43a047; }
+      .button.primary:hover { background: #388e3c; }
+      .hero svg { width: 100%; height: auto; display: block; }
+
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .card { background: var(--card); border: 2px solid var(--edge); border-radius: 12px; padding: 18px 20px; }
+      .card p { margin: 0; color: var(--dim); font-size: 16px; }
+
+      .stages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+      .stages li { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 10px; font-size: 15px; }
+      .stages b { color: var(--accent); font-weight: 600; }
+
+      ol.steps { margin: 0; padding-left: 22px; }
+      ol.steps li { margin-bottom: 8px; }
+      .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+      footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--edge); color: var(--dim); font-size: 14px; }
+
+      @media (max-width: 760px) {
+        h1 { font-size: 44px; }
+        .hero, .cards, .two { grid-template-columns: 1fr; }
+      }
     </style>
   </head>
   <body>
-    <div id="game"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <main>
+      <div class="hero">
+        <div>
+          <h1>Math Spear</h1>
+          <p class="lead">A browser game for practising mental math. Every enemy carries a problem, and you can only hit the one that equals the target.</p>
+          <div class="buttons">
+            <a class="button primary" href="play.html">Play</a>
+            <a class="button" href="play.html?tutorial">Start with the tutorial</a>
+          </div>
+        </div>
+        <!-- A picture of the arena: the target, enemies with problems, and the player with spear and shield. -->
+        <svg viewBox="0 0 420 300" role="img" aria-label="The arena: the target says Find and hit 56, and enemies carry 7×8, 6×9, 8×8 and 9+5.">
+          <rect x="2" y="2" width="416" height="296" rx="14" fill="#161b27" stroke="#2c3447" stroke-width="3" />
+          <text x="210" y="40" text-anchor="middle" fill="#e8ecf4" font-size="22" font-weight="700" font-family="system-ui, sans-serif">Find and hit 56</text>
+          <g font-family="system-ui, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#1b1b1b">
+            <circle cx="300" cy="110" r="32" fill="#ffb74d" /><text x="300" y="116">7×8</text>
+            <circle cx="96" cy="104" r="32" fill="#ffb74d" /><text x="96" y="110">6×9</text>
+            <circle cx="330" cy="226" r="32" fill="#ffb74d" /><text x="330" y="232">8×8</text>
+            <circle cx="88" cy="236" r="32" fill="#ffb74d" /><text x="88" y="242">9+5</text>
+          </g>
+          <path d="M 194.3 158.8 A 22 22 0 0 1 216.3 159.1" fill="none" stroke="#80cbc4" stroke-width="5" stroke-linecap="round" />
+          <circle cx="205" cy="178" r="14" fill="#4fc3f7" />
+          <line x1="206" y1="184" x2="252" y2="140" stroke="#e0e0e0" stroke-width="4" stroke-linecap="round" />
+          <circle cx="254" cy="138" r="4" fill="#e0e0e0" />
+        </svg>
+      </div>
+
+      <section>
+        <h2>How it works</h2>
+        <div class="cards">
+          <div class="card">
+            <h3>Find the target</h3>
+            <p>Work out which enemy's problem equals the target, then touch it with the tip of your spear. Guessing locks your spear for a few seconds.</p>
+          </div>
+          <div class="card">
+            <h3>Learn the trick first</h3>
+            <p>Each new kind of problem starts with a short lesson: one strategy, a worked example, and one problem to try.</p>
+          </div>
+          <div class="card">
+            <h3>Practice that adapts</h3>
+            <p>After every level you see what you missed, worked out. Missed problems come back, and the numbers grow as you get faster.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>From simple facts to multi-step problems</h2>
+        <ul class="stages">
+          <li>Adding <b>7+5</b></li>
+          <li>Subtracting <b>9−4</b></li>
+          <li>Times tables <b>7×8</b></li>
+          <li>Dividing <b>42÷6</b></li>
+          <li>Bigger numbers <b>47+28</b></li>
+          <li>Order of operations <b>3+4×2</b></li>
+          <li>Parentheses <b>2+(24÷2)×5</b></li>
+        </ul>
+        <p class="dim" style="margin-top: 12px">A short test round before and after some play shows how much faster and more accurate you got. It also suggests where to start.</p>
+      </section>
+
+      <section class="two">
+        <div class="card">
+          <h2>For testers</h2>
+          <ol class="steps">
+            <li>Play the tutorial (about 2 minutes).</li>
+            <li>Take the test round when the game offers it.</li>
+            <li>Play for about 20 minutes, over a few short sessions if you can.</li>
+            <li>Take the "after" test round when the game offers it again.</li>
+            <li>On the menu, open <b>Your data</b>, press <b>Download my data</b>, and send the file the way you were asked to.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h2>Your privacy</h2>
+          <p>No accounts and no sign-up. Test rounds and every hit are saved only in this browser, and nothing is sent anywhere.</p>
+          <p class="dim" style="margin: 0">On the menu, <b>Your data</b> shows what is saved, downloads it as a file, or deletes it all.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>Controls</h2>
+        <p>WASD or the arrow keys to move (the spear points the way you move). You can also hold the mouse button or your finger where you want to go, so it works on tablets and phones too. Esc goes back to the menu, and a game in progress can be resumed later.</p>
+      </section>
+
+      <footer>Math Spear is a course project for CS6460 Educational Technology (Georgia Tech, Fall 2026).</footer>
+    </main>
   </body>
 </html>

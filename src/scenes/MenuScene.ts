@@ -68,19 +68,21 @@ export class MenuScene extends Phaser.Scene {
     onKey(this, 'T', tutorial);
     onKey(this, 'D', data);
 
+    // Under the buttons: the best run, then (coming back) when they last played and what's waiting.
+    let lineY = 440;
     const preset: PresetKey | null = loadPreset();
     const best = preset ? loadBest(preset) : 0;
     if (preset && best > 0) {
       const name = PRESETS.find((p) => p.key === preset)?.name;
-      makeText(this, WIDTH / 2, 440, `Best run (${name}): ${levelsText(best)} cleared`, { fontSize: '22px', color: COLORS.accent });
+      makeText(this, WIDTH / 2, lineY, `Best run (${name}): ${levelsText(best)} cleared`, { fontSize: '22px', color: COLORS.accent });
+      lineY += 36;
     }
 
-    // Coming back: when they last played, and the missed problems waiting in the next game.
     const last = lastPlayedAt();
     if (last) {
       const waiting = loadPractice().length;
       const practice = waiting ? `  ·  ${waiting} ${waiting === 1 ? 'problem' : 'problems'} waiting to practise` : '';
-      makeText(this, WIDTH / 2, 476, `Welcome back! Last played ${daysAgo(last)}${practice}`, { fontSize: '17px', color: COLORS.textDim });
+      makeText(this, WIDTH / 2, lineY, `Welcome back! Last played ${daysAgo(last)}${practice}`, { fontSize: '17px', color: COLORS.textDim });
     }
 
     const controls = hasKeyboard(this)
