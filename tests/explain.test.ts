@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../src/config';
-import { explain, explainLine, usesStrategy } from '../src/learning/explain';
+import { explain, explainLine } from '../src/learning/explain';
 import { evaluate, parseExpr } from '../src/learning/expr';
 import { generateProblem, MAX_DIFFICULTY, SKILLS, tierOfSkill } from '../src/learning/problems';
 import { createRng } from '../src/learning/rng';
@@ -91,12 +91,6 @@ describe('explain', () => {
       before: ['2+\u0001(24÷2)\u0002×5', '2+\u000112×5\u0002', '\u00012+60\u0002'],
     });
     expect(explain(parseExpr('(18−6)÷3')).how).toBe('Parentheses first');
-  });
-
-  it('knows which problems show the trick off (for the lesson practice problem)', () => {
-    expect(usesStrategy(parseExpr('8+5'))).toBe(true);
-    expect(usesStrategy(parseExpr('1+9'))).toBe(false);
-    expect(usesStrategy(parseExpr('9−4'))).toBe(true);
   });
 
   it('fits on one line, dropping the strategy if it is too long', () => {

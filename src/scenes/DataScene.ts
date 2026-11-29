@@ -24,7 +24,6 @@ export class DataScene extends Phaser.Scene {
     const tests = loadTests();
     const runs = loadRuns();
     const hits = runs.reduce((n, r) => n + r.hits.length, 0);
-    const tries = runs.flatMap((r) => r.lessonTries);
 
     makeTitle(this, 'Your data', 'Everything is saved only in this browser. Nothing is sent anywhere.');
 
@@ -35,7 +34,6 @@ export class DataScene extends Phaser.Scene {
       ['Runs played', String(runs.length)],
       ['Minutes of play', loadPlayMinutes().toFixed(1)],
       ['Hits saved', String(hits)],
-      ['Lesson problems tried', tries.length ? `${tries.length} (${tries.filter((t) => t.correct).length} right)` : 'none yet'],
     ];
     const panel = { w: 600, top: 132, rowH: 34 };
     makePanel(this, WIDTH / 2 - panel.w / 2, panel.top, panel.w, rows.length * panel.rowH + 32);

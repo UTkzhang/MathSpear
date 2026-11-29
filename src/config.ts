@@ -309,7 +309,7 @@ export interface TestSlot {
  * problems in this order, so scores can be compared from one test to the next.
  * Forms A and B alternate (A first) so nobody just remembers the answers.
  *
- * The difficulty screen offers it until the first one is taken (the "before").
+ * The start screen offers it until the first one is taken (the "before").
  * After that it's offered, there and at the end of a game, once there have been
  * `minutesBetween` minutes of play since the last test (or since the player last
  * said "not now"). The first three sections match RECOMMEND.bands, so the test

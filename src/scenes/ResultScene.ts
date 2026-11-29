@@ -18,6 +18,7 @@ import {
   loadTests,
   saveBest,
   saveRun,
+  type GameData,
   type ResultData,
   type TestData,
 } from './types';
@@ -125,11 +126,12 @@ export class ResultScene extends Phaser.Scene {
       });
     }
 
+    const again = () => this.scene.start('Game', { mode: 'play', preset: run.preset } satisfies GameData);
     if (afterTestDue(loadTests(), loadPlayMinutes(), loadTestDeclinedAt())) {
-      this.testButtons();
+      this.testButtons(again);
       return;
     }
-    this.buttons('Play again');
+    this.buttons('Play again', again);
   }
 
   /** After the tutorial: how the real game differs, as a short list. */
@@ -140,7 +142,7 @@ export class ResultScene extends Phaser.Scene {
       'Correct hits earn gold: more for fast hits and harder problems.',
       `Every ${GAME.levelsPerShop} levels the shop sells speed, a wider shield, or more hearts (up to ${HEARTS.max}).`,
       'The math starts where your difficulty says, and grows as you get faster.',
-      'Each new kind of problem starts with a short lesson: a trick, an example, one to try.',
+      'Each new kind of problem starts with a short lesson: a trick and a worked example.',
       'Each level ends with what you missed, worked out. Hard ones come back later.',
     ];
     const ROW = 44;
@@ -155,7 +157,7 @@ export class ResultScene extends Phaser.Scene {
       dots.fillCircle(WIDTH / 2 - w / 2 + 34, y, 4);
       makeText(this, WIDTH / 2 - w / 2 + 54, y, point, { fontSize: '18px' }).setOrigin(0, 0.5);
     });
-    this.buttons('Start the game');
+    this.buttons('Start the game', () => this.scene.start('Setup'));
   }
 
   /** Accuracy and speed per problem type (learning/adapt.ts skillReport), at most SKILL_ROWS of them. */
@@ -193,7 +195,7 @@ export class ResultScene extends Phaser.Scene {
    * the "after" once a first test has been taken; a player who skipped the first
    * one is offered their "before" here instead.
    */
-  private testButtons(): void {
+  private testButtons(again: () => void): void {
     const kind: TestData['kind'] = loadTests().length ? 'after' : 'before';
     const pitch =
       kind === 'after'
@@ -201,21 +203,21 @@ export class ResultScene extends Phaser.Scene {
         : `Get a before and after: take the test round now (${TEST_LENGTH} typed problems), and again after some play.`;
     makeText(this, WIDTH / 2, 536, pitch, { fontSize: '17px', color: COLORS.good });
     const test = () => this.scene.start('Test', { kind } satisfies TestData);
-    const later = (scene: string) => () => {
+    const later = (then: () => void) => () => {
       declineTest();
-      this.scene.start(scene);
+      then();
     };
+    const menu = () => this.scene.start('Menu');
     makeButton(this, WIDTH / 2 - 260, UI.buttonsY, 'Test round', test, { hotkey: '⏎', primary: true, width: 240 });
-    makeButton(this, WIDTH / 2, UI.buttonsY, 'Not now: play', later('Setup'), { hotkey: 'P', width: 240 });
-    makeButton(this, WIDTH / 2 + 260, UI.buttonsY, 'Menu', later('Menu'), { hotkey: 'Esc', width: 240 });
+    makeButton(this, WIDTH / 2, UI.buttonsY, 'Not now: play', later(again), { hotkey: 'P', width: 240 });
+    makeButton(this, WIDTH / 2 + 260, UI.buttonsY, 'Menu', later(menu), { hotkey: 'Esc', width: 240 });
     onKey(this, 'ENTER', test);
     onKey(this, 'SPACE', test);
-    onKey(this, 'P', later('Setup'));
-    onKey(this, 'ESC', later('Menu'));
+    onKey(this, 'P', later(again));
+    onKey(this, 'ESC', later(menu));
   }
 
-  private buttons(primaryLabel: string): void {
-    const play = () => this.scene.start('Setup');
+  private buttons(primaryLabel: string, play: () => void): void {
     const menu = () => this.scene.start('Menu');
     makeButton(this, WIDTH / 2 - 150, UI.buttonsY, primaryLabel, play, { hotkey: '⏎', primary: true });
     makeButton(this, WIDTH / 2 + 150, UI.buttonsY, 'Menu', menu, { hotkey: 'Esc' });

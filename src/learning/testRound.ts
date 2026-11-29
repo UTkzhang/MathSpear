@@ -180,7 +180,7 @@ export function afterTestDue(records: readonly TestRecord[], playMinutes: number
 }
 
 /**
- * What the difficulty screen offers: the "before" test until a first test has
+ * What the start screen offers: the "before" test until a first test has
  * been taken (whatever has been played), then the "after" test whenever one is
  * due. Never two tests back to back, so the before/after stays meaningful.
  */

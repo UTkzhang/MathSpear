@@ -162,13 +162,13 @@ describe('scoring', () => {
 describe('when the test round is offered', () => {
   const record = (playMinutes: number): TestRecord => ({ ...take('A', (a) => a), playMinutes });
 
-  it('is offered as the "before" on the difficulty screen until a first test is taken', () => {
+  it('is offered as the "before" on the start screen until a first test is taken', () => {
     expect(testOffer([], 0, null)).toBe('before');
     expect(testOffer([], 25, 3)).toBe('before'); // played and said "not now": still the way to get a recommendation
     expect(testOffer([record(0)], 0, null)).toBeNull();
   });
 
-  it('is offered as the "after" on the difficulty screen only when one is due, never twice in a row', () => {
+  it('is offered as the "after" on the start screen only when one is due, never twice in a row', () => {
     expect(testOffer([record(0)], TEST.minutesBetween - 1, null)).toBeNull();
     expect(testOffer([record(0)], TEST.minutesBetween, null)).toBe('after');
     expect(testOffer([record(0), record(12)], 15, null)).toBeNull();

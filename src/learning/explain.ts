@@ -59,9 +59,6 @@ export function explain(expr: Expr): Explanation {
   }
 }
 
-/** True if the strategy takes more than one step (so a problem shows it off: 8+5, not 1+9). */
-export const usesStrategy = (expr: Expr): boolean => explain(expr).steps.length > 1;
-
 /**
  * "Make a ten: 5 is 2 and 3:  8+2 = 10  →  10+3 = 13" on one line (reviews and
  * summaries). Longer than `maxLength`: just the steps.

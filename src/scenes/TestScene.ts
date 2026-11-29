@@ -9,7 +9,6 @@ import {
   loadTests,
   saveRecommended,
   saveTest,
-  type SetupData,
   type TestData,
   type TestResultData,
 } from './types';
@@ -54,7 +53,7 @@ export class TestScene extends Phaser.Scene {
     const stop = () => {
       if (this.round.done) return;
       declineTest();
-      this.scene.start('Setup', {} satisfies SetupData);
+      this.scene.start('Setup');
     };
     const skip = () => {
       if (!this.pad.locked) this.answer(null, this.pad.elapsed());

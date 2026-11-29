@@ -8,7 +8,7 @@ let urlChecked = false;
 
 /**
  * Demo links: ?tutorial, or ?play (optionally &seed=123 for the same problems
- * every time, and &difficulty=expert to skip the difficulty screen's choice).
+ * every time, and &difficulty=expert to skip the start screen).
  */
 function gameFromUrl(): GameData | null {
   const params = new URLSearchParams(window.location.search);

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, PRESETS, TEST, WIDTH } from '../config';
 import { scoreTest, testRecommendation, type Score } from '../learning/testRound';
 import { fitCamera, makeButton, makeLabel, makePanel, makeText, makeTitle, onKey, UI } from '../ui/widgets';
-import { loadTests, type SetupData, type TestResultData } from './types';
+import { loadTests, savePreset, type GameData, type TestResultData } from './types';
 
 const sec = (ms: number | null) => (ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`);
 const scoreText = (s: Score) => `${s.correct}/${s.asked}  ·  ${sec(s.avgMs)}`;
@@ -65,15 +65,22 @@ export class TestResultScene extends Phaser.Scene {
     if (missed.length) makeText(this, WIDTH / 2, 472, shown, { fontSize: '18px' });
 
     const rec = testRecommendation(score);
-    const name = PRESETS.find((p) => p.key === rec.recommended)?.name;
-    makeText(this, WIDTH / 2, 518, `Recommended difficulty: ${name}`, { fontSize: '19px', color: COLORS.good });
+    const preset = PRESETS.find((p) => p.key === rec.recommended) ?? PRESETS[0];
+    makeText(this, WIDTH / 2, 518, `Recommended difficulty: ${preset.name}  ·  ${preset.about.toLowerCase()}`, { fontSize: '19px', color: COLORS.good });
 
-    const next = () => this.scene.start('Setup', { check: rec } satisfies SetupData);
+    // Straight into a game at the recommended difficulty; the start screen has the others.
+    const play = () => {
+      savePreset(preset.key);
+      this.scene.start('Game', { mode: 'play', preset: preset.key } satisfies GameData);
+    };
+    const other = () => this.scene.start('Setup');
     const menu = () => this.scene.start('Menu');
-    makeButton(this, WIDTH / 2 - 150, UI.buttonsY, 'Continue', next, { hotkey: '⏎', primary: true });
-    makeButton(this, WIDTH / 2 + 150, UI.buttonsY, 'Menu', menu, { hotkey: 'Esc' });
-    onKey(this, 'ENTER', next);
-    onKey(this, 'SPACE', next);
+    makeButton(this, WIDTH / 2 - 280, UI.buttonsY, `Play  ·  ${preset.name}`, play, { hotkey: '⏎', primary: true, width: 260 });
+    makeButton(this, WIDTH / 2, UI.buttonsY, 'Other difficulty', other, { hotkey: 'O', width: 260 });
+    makeButton(this, WIDTH / 2 + 280, UI.buttonsY, 'Menu', menu, { hotkey: 'Esc', width: 260 });
+    onKey(this, 'ENTER', play);
+    onKey(this, 'SPACE', play);
+    onKey(this, 'O', other);
     onKey(this, 'ESC', menu);
   }
 }

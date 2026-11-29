@@ -3,7 +3,7 @@ import { resumeRun, runRecord, suspendRun, withRunRecord, type RunEnd, type RunR
 import { randomSeed } from '../learning/rng';
 import type { CheckpointReport } from '../learning/adapt';
 import { isProblem, type Problem } from '../learning/problems';
-import type { BandResult, TestRecord } from '../learning/testRound';
+import type { TestRecord } from '../learning/testRound';
 
 export type Mode = 'play' | 'tutorial';
 
@@ -26,11 +26,6 @@ export interface ShopData {
   run: RunState;
   /** How the number sizes moved for the levels since the last shop. */
   report: CheckpointReport;
-}
-
-/** The difficulty screen, optionally right after a test round (with its recommendation). */
-export interface SetupData {
-  check?: { results: BandResult[]; recommended: PresetKey };
 }
 
 /** A test round: before the first game, or after one. */
