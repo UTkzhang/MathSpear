@@ -310,10 +310,11 @@ export interface TestSlot {
  * Forms A and B alternate (A first) so nobody just remembers the answers.
  *
  * The start screen offers it until the first one is taken (the "before").
- * After that it's offered, there and at the end of a game, once there have been
- * `minutesBetween` minutes of play since the last test (or since the player last
- * said "not now"). The first three sections match RECOMMEND.bands, so the test
- * is also what recommends a difficulty.
+ * After that the start screen offers it any time once there have been
+ * `minutesBetween` minutes of play since the last test, even if the player said
+ * "not now" or stopped partway. The end of a game asks too, but not again
+ * within `minutesBetween` minutes of play of a "not now". The first three
+ * sections match RECOMMEND.bands, so the test is also what recommends a difficulty.
  */
 export const TEST: { minutesBetween: number; sections: { name: string; slots: TestSlot[] }[] } = {
   minutesBetween: 10,

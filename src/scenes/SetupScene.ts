@@ -7,7 +7,6 @@ import {
   loadPlayMinutes,
   loadPreset,
   loadRecommended,
-  loadTestDeclinedAt,
   loadTests,
   savePreset,
   type GameData,
@@ -21,9 +20,9 @@ const NUMBER_KEYS = ['ONE', 'TWO', 'THREE', 'FOUR'];
 /**
  * Starting a game: one main button, and the difficulties (PRESETS in config.ts)
  * under it to skip straight to a game. The main button is the test round when
- * it's offered (the "before" until a first test is taken, then the "after"
- * whenever one is due), and otherwise a game at the recommended difficulty
- * (or the one played last, if there's no test yet).
+ * it's offered (the "before" until a first test is taken, then the "after" any
+ * time once it opens, even after a "not now"), and otherwise a game at the
+ * recommended difficulty (or the one played last, if there's no test yet).
  */
 export class SetupScene extends Phaser.Scene {
   constructor() {
@@ -33,7 +32,7 @@ export class SetupScene extends Phaser.Scene {
   create(): void {
     fitCamera(this);
     const tests = loadTests();
-    const offer = testOffer(tests, loadPlayMinutes(), loadTestDeclinedAt());
+    const offer = testOffer(tests, loadPlayMinutes());
     const recommended = loadRecommended();
     const last = loadPreset();
     const playAt = recommended ?? last ?? PRESETS[0].key;
@@ -55,7 +54,7 @@ export class SetupScene extends Phaser.Scene {
       makeTitle(this, 'New game', recommended ? `Your test round recommended ${presetOf(recommended).name}.` : '');
       makeButton(this, WIDTH / 2, MAIN.y, `Play  ·  ${preset.name}`, main, { hotkey: '⏎', primary: true, width: MAIN.w });
       makeText(this, WIDTH / 2, MAIN.y + 46, `${preset.about} (${preset.example})`, { fontSize: '16px', color: COLORS.textDim });
-      const wait = Math.max(1, Math.ceil(minutesToNextTest(tests, loadPlayMinutes(), loadTestDeclinedAt())));
+      const wait = Math.max(1, Math.ceil(minutesToNextTest(tests, loadPlayMinutes())));
       makeText(this, WIDTH / 2, 512, `Your next test round opens after about ${wait} more ${wait === 1 ? 'minute' : 'minutes'} of play.`, {
         fontSize: '15px',
         color: COLORS.textDim,

@@ -163,22 +163,23 @@ describe('when the test round is offered', () => {
   const record = (playMinutes: number): TestRecord => ({ ...take('A', (a) => a), playMinutes });
 
   it('is offered as the "before" on the start screen until a first test is taken', () => {
-    expect(testOffer([], 0, null)).toBe('before');
-    expect(testOffer([], 25, 3)).toBe('before'); // played and said "not now": still the way to get a recommendation
-    expect(testOffer([record(0)], 0, null)).toBeNull();
+    expect(testOffer([], 0)).toBe('before');
+    expect(testOffer([], 25)).toBe('before');
+    expect(testOffer([record(0)], 0)).toBeNull();
   });
 
-  it('is offered as the "after" on the start screen only when one is due, never twice in a row', () => {
-    expect(testOffer([record(0)], TEST.minutesBetween - 1, null)).toBeNull();
-    expect(testOffer([record(0)], TEST.minutesBetween, null)).toBe('after');
-    expect(testOffer([record(0), record(12)], 15, null)).toBeNull();
+  it(`is offered as the "after" on the start screen any time from ${TEST.minutesBetween} minutes of play after the last one, never twice in a row`, () => {
+    expect(testOffer([record(0)], TEST.minutesBetween - 1)).toBeNull();
+    expect(testOffer([record(0)], TEST.minutesBetween)).toBe('after');
+    expect(testOffer([record(0)], 40)).toBe('after');
+    expect(testOffer([record(0), record(12)], 15)).toBeNull();
   });
 
   it('says how many minutes of play are left before the next one', () => {
-    expect(minutesToNextTest([record(0)], 4, null)).toBe(TEST.minutesBetween - 4);
-    expect(minutesToNextTest([record(0)], 40, null)).toBe(0);
-    expect(minutesToNextTest([record(0)], 12, 11)).toBe(TEST.minutesBetween - 1);
-    expect(minutesToNextTest([], 3, null)).toBe(0);
+    expect(minutesToNextTest([record(0)], 4)).toBe(TEST.minutesBetween - 4);
+    expect(minutesToNextTest([record(0)], 40)).toBe(0);
+    expect(minutesToNextTest([record(0), record(12)], 15)).toBe(TEST.minutesBetween - 3);
+    expect(minutesToNextTest([], 3)).toBe(0);
   });
 
   it(`comes after a game once there have been ${TEST.minutesBetween} minutes of play since the last one`, () => {
@@ -188,9 +189,10 @@ describe('when the test round is offered', () => {
     expect(afterTestDue([...tests, record(12)], 15, null)).toBe(false);
   });
 
-  it('waits again after "not now"', () => {
+  it('stops asking after a game for a while after "not now"', () => {
     expect(afterTestDue([record(0)], 12, 11)).toBe(false);
     expect(afterTestDue([record(0)], 11 + TEST.minutesBetween, 11)).toBe(true);
+    expect(afterTestDue([], 5, 3)).toBe(false);
   });
 
   it('comes straight after the first game if the player has never taken or turned it down', () => {

@@ -162,29 +162,32 @@ export function testRecommendation(score: TestScore): { results: BandResult[]; r
 }
 
 /**
- * Minutes of play left before the next test round is offered: TEST.minutesBetween
- * after the last test, or after the player last said "not now". 0 if neither.
+ * Minutes of play left before the next test round opens: TEST.minutesBetween
+ * after the last test. 0 if there's none yet.
  */
-export function minutesToNextTest(records: readonly TestRecord[], playMinutes: number, declinedAt: number | null): number {
-  const since = [records[records.length - 1]?.playMinutes, declinedAt].filter((x): x is number => x != null);
-  if (!since.length) return 0;
-  return Math.max(0, TEST.minutesBetween - (playMinutes - Math.max(...since)));
-}
-
-/**
- * At the end of a game: once TEST.minutesBetween minutes of play have passed
- * since the last test or "not now", or straight away if neither.
- */
-export function afterTestDue(records: readonly TestRecord[], playMinutes: number, declinedAt: number | null): boolean {
-  return playMinutes > 0 && minutesToNextTest(records, playMinutes, declinedAt) === 0;
+export function minutesToNextTest(records: readonly TestRecord[], playMinutes: number): number {
+  const last = records[records.length - 1];
+  return last ? Math.max(0, TEST.minutesBetween - (playMinutes - last.playMinutes)) : 0;
 }
 
 /**
  * What the start screen offers: the "before" test until a first test has
- * been taken (whatever has been played), then the "after" test whenever one is
- * due. Never two tests back to back, so the before/after stays meaningful.
+ * been taken (whatever has been played), then the "after" test any time once
+ * TEST.minutesBetween minutes of play have passed since the last one. Turning
+ * it down (or stopping partway) doesn't take it away. Never two tests back to
+ * back, so the before/after stays meaningful.
  */
-export function testOffer(records: readonly TestRecord[], playMinutes: number, declinedAt: number | null): 'before' | 'after' | null {
+export function testOffer(records: readonly TestRecord[], playMinutes: number): 'before' | 'after' | null {
   if (!records.length) return 'before';
-  return afterTestDue(records, playMinutes, declinedAt) ? 'after' : null;
+  return minutesToNextTest(records, playMinutes) === 0 ? 'after' : null;
+}
+
+/**
+ * At the end of a game: whenever the start screen would offer the test, except
+ * within TEST.minutesBetween minutes of play of the player last saying "not
+ * now", so it doesn't ask after every game.
+ */
+export function afterTestDue(records: readonly TestRecord[], playMinutes: number, declinedAt: number | null): boolean {
+  const askedRecently = declinedAt !== null && playMinutes - declinedAt < TEST.minutesBetween;
+  return playMinutes > 0 && testOffer(records, playMinutes) !== null && !askedRecently;
 }
