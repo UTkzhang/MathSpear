@@ -31,6 +31,7 @@ import {
 } from '../game/run';
 import type { Problem } from '../learning/problems';
 import { randomSeed, type Rng } from '../learning/rng';
+import { playSound } from '../ui/sfx';
 import { fitCamera, hasKeyboard, makeText, onKey, onPress } from '../ui/widgets';
 import { showLevelReview } from './levelReview';
 import { Tutorial } from './tutorial';
@@ -437,6 +438,7 @@ export class GameScene extends Phaser.Scene {
   private onHit(result: HitResult, e: EnemyView, now: number): void {
     if (result.kind === 'ignored') return;
     if (result.kind === 'correct') {
+      playSound(this, 'correct');
       const gold = hitGold(result.attempt.problem, result.attempt.responseMs);
       earn(this.run, gold);
       this.killEnemy(e, gold);
@@ -448,6 +450,7 @@ export class GameScene extends Phaser.Scene {
     // Wrong hit: the enemy flashes red and is knocked away. Nothing to read during
     // play: the answer and the steps wait for the review at the end of the level.
     e.flashUntil = now + ENEMY.wrongFlashMs;
+    playSound(this, 'wrong');
     // Penalty: no attacking until the spear unlocks, but no getting hurt either.
     this.invulnerableUntil = Math.max(this.invulnerableUntil, this.round?.spearLockedUntil ?? now);
     knockAway(e.body, this.player.x, this.player.y, 120);

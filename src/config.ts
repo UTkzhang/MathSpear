@@ -87,6 +87,19 @@ export const SHIELD = {
   flashMs: 200, // the shield lights up after a block
 };
 
+/**
+ * The hit sounds (ui/sfx.ts), made with Web Audio rather than sound files. Each
+ * tone is [wave, Hz at the start, Hz at the end, ms, volume 0-1]. Correct: a
+ * bell-like ding (C6 with a quieter octave). Wrong: a short, low, falling buzz.
+ */
+export const SOUND: Record<'correct' | 'wrong', [OscillatorType, number, number, number, number][]> = {
+  correct: [
+    ['sine', 1046.5, 1046.5, 450, 0.2],
+    ['sine', 2093, 2093, 220, 0.06],
+  ],
+  wrong: [['square', 210, 120, 130, 0.06]],
+};
+
 export const ENEMY = {
   minRadius: 28,
   textPadding: 10, // px between the problem text and the circle edge
