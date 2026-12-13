@@ -116,12 +116,13 @@ export class ResultScene extends Phaser.Scene {
     const misses = run.attempts.filter((a) => !a.correct).reverse();
     const missed = [...new Set(misses.map((a) => `${a.problem.text} = ${a.problem.answer}`))];
     if (missed.length) {
+      // Below the panel's label line (not beside it), so a long list never runs into the note on the right.
       const shown = missed.slice(0, 4);
-      makeText(this, WIDTH / 2, MISS_PANEL.y + 36, shown.join('      ') + (missed.length > 4 ? `   (+${missed.length - 4} more)` : ''), {
+      makeText(this, WIDTH / 2, MISS_PANEL.y + 47, shown.join('      ') + (missed.length > 4 ? `   (+${missed.length - 4} more)` : ''), {
         fontSize: '19px',
       });
       const p = misses[0].problem;
-      makeText(this, WIDTH / 2, MISS_PANEL.y + 66, `${p.text}:  ${explainLine(p.expr, 80)}`, { fontSize: '16px', color: COLORS.textDim });
+      makeText(this, WIDTH / 2, MISS_PANEL.y + 73, `${p.text}:  ${explainLine(p.expr, 80)}`, { fontSize: '16px', color: COLORS.textDim });
     } else {
       makeText(this, WIDTH / 2, MISS_PANEL.y + MISS_PANEL.h / 2 + 4, run.attempts.length ? 'Nothing: no wrong hits this run!' : 'No hits this run.', {
         fontSize: '18px',
