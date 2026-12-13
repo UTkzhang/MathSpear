@@ -16,6 +16,7 @@ import {
   loadPlayMinutes,
   loadTestDeclinedAt,
   loadTests,
+  recordOnBoard,
   saveBest,
   saveRun,
   type GameData,
@@ -65,6 +66,7 @@ export class ResultScene extends Phaser.Scene {
     const best = loadBest(run.preset);
     const newBest = run.cleared > best;
     if (newBest) saveBest(run.preset, run.cleared);
+    const onBoard = recordOnBoard(run);
 
     const reached = levelSpec(run, outOfHearts ? run.cleared + 1 : Math.max(1, run.cleared)).name;
     makeTitle(
@@ -74,7 +76,8 @@ export class ResultScene extends Phaser.Scene {
       outOfHearts ? COLORS.bad : COLORS.good,
     );
     makeText(this, WIDTH / 2, 144, `${levelsText(run.cleared)} cleared`, { fontSize: '44px', fontStyle: 'bold', color: COLORS.accent });
-    makeText(this, WIDTH / 2, 182, newBest ? 'New best!' : `Best: ${levelsText(best)}`, {
+    const bestLine = newBest ? 'New best!' : `Best: ${levelsText(best)}`;
+    makeText(this, WIDTH / 2, 182, onBoard ? `${bestLine}  ·  on the leaderboard as ${onBoard}` : bestLine, {
       fontSize: '17px',
       color: newBest ? COLORS.good : COLORS.textDim,
     });
@@ -138,7 +141,7 @@ export class ResultScene extends Phaser.Scene {
   private tutorialDone(): void {
     makeTitle(this, 'Tutorial complete!', 'Here is how the real game works.', COLORS.good);
     const points = [
-      `You start with ${HEARTS.start} heart and a small shield.`,
+      `You start with ${HEARTS.start} ${HEARTS.start === 1 ? 'heart' : 'hearts'} and a small shield.`,
       'Correct hits earn gold: more for fast hits and harder problems.',
       `Every ${GAME.levelsPerShop} levels the shop sells speed, a wider shield, or more hearts (up to ${HEARTS.max}).`,
       'The math starts where your difficulty says, and grows as you get faster.',

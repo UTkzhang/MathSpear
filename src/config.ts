@@ -22,10 +22,14 @@ export const PLAYER = {
   invulnerableMs: 1500, // after losing a heart
 };
 
-/** You start with `start` hearts and can buy more in the shop, up to `max`. */
+/**
+ * You start with `start` hearts and can buy more in the shop, up to `max`.
+ * Three to start (was one): pilot testers found the time pressure stressful and the
+ * late levels frustrating, so a single collision no longer ends a run.
+ */
 export const HEARTS = {
-  start: 1,
-  max: 3,
+  start: 3,
+  max: 5,
   cost: 150, // gold per heart (also how you buy back a lost one)
 };
 

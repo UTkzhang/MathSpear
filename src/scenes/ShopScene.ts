@@ -124,7 +124,7 @@ export class ShopScene extends Phaser.Scene {
   private preview(item: Item, cx: number, cy: number): void {
     const run = this.shop.run;
     if (item === 'heart') {
-      makeText(this, cx, cy, '♥'.repeat(run.hp) + '♡'.repeat(HEARTS.max - run.hp), { fontSize: '40px', color: COLORS.bad });
+      makeText(this, cx, cy, '♥'.repeat(run.hp) + '♡'.repeat(HEARTS.max - run.hp), { fontSize: HEARTS.max > 3 ? '34px' : '40px', color: COLORS.bad });
       return;
     }
     const g = this.add.graphics({ x: cx, y: cy });

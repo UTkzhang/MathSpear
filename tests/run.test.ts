@@ -39,7 +39,7 @@ function clearLevel(run: RunState) {
 }
 
 describe('a new run', () => {
-  it('starts at level 1 with starting gear, one heart and no gold', () => {
+  it('starts at level 1 with starting gear, the starting hearts and no gold', () => {
     const run = newRun(1);
     expect(currentLevel(run)).toBe(1);
     expect(run).toMatchObject({ preset: 'starter', hp: HEARTS.start, gold: 0, speed: 0, shield: 0 });

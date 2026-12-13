@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, HEIGHT, RENDER_SCALE, WIDTH } from './config';
 import { DataScene } from './scenes/DataScene';
 import { GameScene } from './scenes/GameScene';
+import { LeaderboardScene } from './scenes/LeaderboardScene';
 import { LessonScene } from './scenes/LessonScene';
 import { MenuScene } from './scenes/MenuScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -18,7 +19,7 @@ const game = new Phaser.Game({
   height: HEIGHT * RENDER_SCALE,
   backgroundColor: COLORS.background,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [MenuScene, SetupScene, TestScene, TestResultScene, LessonScene, GameScene, ShopScene, ResultScene, DataScene],
+  scene: [MenuScene, SetupScene, TestScene, TestResultScene, LessonScene, GameScene, ShopScene, ResultScene, DataScene, LeaderboardScene],
 });
 
 // Dev builds only: expose the game for console debugging.

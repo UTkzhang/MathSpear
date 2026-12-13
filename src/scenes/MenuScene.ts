@@ -38,6 +38,7 @@ export class MenuScene extends Phaser.Scene {
     const tutorial = () => this.scene.start('Game', { mode: 'tutorial' } satisfies GameData);
     const play = () => this.scene.start('Setup');
     const data = () => this.scene.start('Data');
+    const board = () => this.scene.start('Board');
 
     makeText(this, WIDTH / 2, 110, 'Math Spear', { fontSize: '64px', fontStyle: 'bold', color: COLORS.accent });
     makeText(this, WIDTH / 2, 168, 'Hit the enemy whose problem matches the target.', { fontSize: '21px', color: COLORS.textDim });
@@ -63,9 +64,11 @@ export class MenuScene extends Phaser.Scene {
       onKey(this, 'ENTER', play);
       onKey(this, 'SPACE', play);
     }
-    makeButton(this, WIDTH / 2, 530, 'Your data', data, { hotkey: 'D', width: 340 });
-    makeInfoIcon(this, WIDTH / 2 + 170 + 26, 530, 'All your data is stored locally in this browser and stays private to your device. We do not store it online.');
+    makeButton(this, WIDTH / 2 - 175, 530, 'Leaderboard', board, { hotkey: 'L', width: 330 });
+    makeButton(this, WIDTH / 2 + 175, 530, 'Your data', data, { hotkey: 'D', width: 330 });
+    makeInfoIcon(this, WIDTH / 2 + 175 + 165 + 26, 530, 'All your data is stored locally in this browser and stays private to your device. We do not store it online.');
     onKey(this, 'T', tutorial);
+    onKey(this, 'L', board);
     onKey(this, 'D', data);
 
     // Under the buttons: the best run, then (coming back) when they last played and what's waiting.

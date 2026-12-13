@@ -1,4 +1,5 @@
 import { ADAPT, PRESETS, type PresetKey } from '../config';
+import { entriesFrom, isNickname, recordRun, withoutPlayer, type BoardEntry } from '../game/leaderboard';
 import { resumeRun, runRecord, suspendRun, withRunRecord, type RunEnd, type RunRecord, type RunState } from '../game/run';
 import { randomSeed } from '../learning/rng';
 import type { CheckpointReport } from '../learning/adapt';
@@ -73,6 +74,10 @@ export const STORAGE_KEYS = {
   savedRun: 'mathspear.savedRun',
   /** Missed problems still to practise, from the latest run; the next new run starts with them (Problem[] as JSON). */
   practice: 'mathspear.practice',
+  /** The leaderboard nickname of whoever is playing; missing = not on the leaderboard (opt-in). */
+  nickname: 'mathspear.nickname',
+  /** Leaderboard entries made in this browser: each nickname's best run per difficulty (BoardEntry[] as JSON). */
+  board: 'mathspear.board',
 };
 const PREFIX = 'mathspear.';
 
@@ -187,6 +192,36 @@ export function markLessonSeen(stageName: string): void {
   if (!seen.includes(stageName)) write(STORAGE_KEYS.lessonsSeen, JSON.stringify([...seen, stageName]));
 }
 
+// ---------------------------------------------------------------- leaderboard (opt-in, this browser only)
+
+/** The current player's leaderboard nickname, or null if they haven't joined. */
+export function loadNickname(): string | null {
+  const name = read(STORAGE_KEYS.nickname);
+  return isNickname(name) ? name : null;
+}
+export const saveNickname = (name: string): void => write(STORAGE_KEYS.nickname, name);
+
+export const loadBoard = (): BoardEntry[] => entriesFrom(readList<unknown>(STORAGE_KEYS.board));
+
+/** Add a finished run to the leaderboard if the player has joined. Returns the nickname used, or null. */
+export function recordOnBoard(run: RunState, at = new Date().toISOString()): string | null {
+  const name = loadNickname();
+  if (!name) return null;
+  const entry: BoardEntry = { name, preset: run.preset, levels: run.cleared, gold: run.goldEarned, at };
+  write(STORAGE_KEYS.board, JSON.stringify(recordRun(loadBoard(), entry)));
+  return name;
+}
+
+/** Someone else is playing: forget the nickname but keep its runs on the board. */
+export const forgetNickname = (): void => remove(STORAGE_KEYS.nickname);
+
+/** Leave the leaderboard: forget the nickname and remove its runs. */
+export function leaveBoard(): void {
+  const name = loadNickname();
+  if (name) write(STORAGE_KEYS.board, JSON.stringify(withoutPlayer(loadBoard(), name)));
+  remove(STORAGE_KEYS.nickname);
+}
+
 /** Everything saved in this browser, as one object (the "Download my data" file). */
 export function exportData() {
   return {
@@ -202,6 +237,8 @@ export function exportData() {
     best: Object.fromEntries(PRESETS.map((p) => [p.key, loadBest(p.key)])),
     lessonsSeen: loadLessonsSeen(),
     practice: loadPractice().map((p) => p.text),
+    nickname: loadNickname(),
+    leaderboard: loadBoard(),
   };
 }
 
